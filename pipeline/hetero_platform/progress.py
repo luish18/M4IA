@@ -20,7 +20,7 @@ untouched.
 from typing import Tuple
 
 from Deeploy.DeeployTypes import CodeGenVerbosity, CodeTransformation, CodeTransformationPass, ExecutionBlock, \
-    NetworkContext, NodeTemplate, _NoVerbosity
+    NetworkContext, NodeTemplate, _no_verbosity
 
 
 # Deeploy copies bindings, and a copy of the pass would carry a copy of any
@@ -55,7 +55,7 @@ class HeteroProgressPass(CodeTransformationPass):
               ctxt: NetworkContext,
               executionBlock: ExecutionBlock,
               name: str,
-              verbose: CodeGenVerbosity = _NoVerbosity) -> Tuple[NetworkContext, ExecutionBlock]:
+              verbose: CodeGenVerbosity = _no_verbosity) -> Tuple[NetworkContext, ExecutionBlock]:
         # The same block can be handed to the transformation more than once;
         # wrapping it twice would nest two beacons around one kernel call and
         # report the node as having run twice.
@@ -68,9 +68,9 @@ class HeteroProgressPass(CodeTransformationPass):
         engine, op = self.engine_of_node(name)
         # The node name goes in as a literal so the beacon says what ran, not
         # just where in the schedule it was.
-        executionBlock.addLeft(
+        executionBlock.add_left(
             NodeTemplate(f'uint32_t hes_t_{idx} = hes_node_begin({idx}, "{op}", {engine});\n'), {})
-        executionBlock.addRight(
+        executionBlock.add_right(
             NodeTemplate(f'hes_node_end({idx}, "{op}", {engine}, hes_t_{idx});\n'), {})
         return ctxt, executionBlock
 
@@ -91,6 +91,5 @@ def instrument(mapping: dict, progress_pass: CodeTransformationPass) -> None:
     for layer in mapping.values():
         for mapper in getattr(layer, "maps", []):
             for binding in getattr(mapper, "bindings", []):
-                existing = binding.codeTransformer
-                binding.codeTransformer = CodeTransformation(
-                    [progress_pass, *existing.passes])
+                existing = binding.code_transformer
+                binding.code_transformer = CodeTransformation([progress_pass, *existing.passes])

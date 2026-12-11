@@ -230,7 +230,7 @@ int main(void) {
     run_matmul(HES_ENGINE_SPATZ, flags);
   }
 
-  Gemm_fp32_fp32_fp32_fp32(A, B, Cm, Y_ref, M, N, O, 0, 0);
+  Gemm_fp32_fp32_fp32_fp32(A, B, Cm, Y_ref, M, N, O, 1.0f, 1.0f, 0, 0);
   for (uint32_t stage = 0; stage < 2; stage++) {
     uint32_t flags = stage ? HES_JOB_STAGE : 0;
     run_gemm(HES_ENGINE_SNITCH, flags);

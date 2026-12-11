@@ -269,7 +269,7 @@ static void run_slice(uint32_t kernel, volatile uint32_t *a, uint32_t idx,
         (const float32_t *)(uintptr_t)a[HES_GEMM_B],
         (const float32_t *)(uintptr_t)(a[HES_GEMM_C] + first * O * sizeof(float32_t)),
         (float32_t *)(uintptr_t)(a[HES_GEMM_Y] + first * O * sizeof(float32_t)),
-        last - first, N, O, (int32_t)transA, (int32_t)a[HES_GEMM_TRANSB]);
+        last - first, N, O, 1.0f, 1.0f, (int32_t)transA, (int32_t)a[HES_GEMM_TRANSB]);
     break;
   }
   case HES_K_CONV2D_FP32: {

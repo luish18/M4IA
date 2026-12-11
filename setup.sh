@@ -13,7 +13,7 @@ cd "$ROOT"
 GVSOC_URL=https://github.com/gvsoc/gvsoc.git
 GVSOC_COMMIT=d66f7587c4b7709ffcc805c960acc18f994614be
 DEEPLOY_URL=https://github.com/pulp-platform/Deeploy.git
-DEEPLOY_COMMIT=aa268252165d96788fbe01f518f90f0d89f63c13
+#DEEPLOY_COMMIT=aa268252165d96788fbe01f518f90f0d89f63c13
 TOOLCHAIN_VERSION=15.2.0-1
 TOOLCHAIN_DIR="toolchains/xpack-riscv-none-elf-gcc-${TOOLCHAIN_VERSION}"
 TOOLCHAIN_URL="https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v${TOOLCHAIN_VERSION}/xpack-riscv-none-elf-gcc-${TOOLCHAIN_VERSION}-linux-x64.tar.gz"
@@ -40,13 +40,13 @@ else
   curl -fsSL "$TOOLCHAIN_URL" | tar xz -C toolchains
 fi
 
-log "Deeploy @ ${DEEPLOY_COMMIT:0:8}"
+log "Deeploy @ devel:last_commit"
 if [ -d deps/deeploy ]; then
   echo "already cloned: deps/deeploy"
 else
   mkdir -p deps
-  git clone "$DEEPLOY_URL" deps/deeploy
-  git -C deps/deeploy checkout --detach "$DEEPLOY_COMMIT"
+  git clone "$DEEPLOY_URL" --single-branch -b devel deps/deeploy
+  #git -C deps/deeploy checkout --detach "$DEEPLOY_COMMIT"
 fi
 
 log "GVSoC @ ${GVSOC_COMMIT:0:8}"
@@ -76,7 +76,7 @@ for patch in "$ROOT"/deps/patches/gvsoc-core-*.patch; do
 done
 
 log "Python environment"
-[ -d .venv ] || uv venv --python 3.11 .venv
+[ -d .venv ] || uv venv --python 3.12 .venv
 uv pip install -p .venv -e deps/deeploy
 uv pip install -p .venv \
   -r deps/gvsoc/requirements.txt \

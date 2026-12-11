@@ -241,9 +241,9 @@ class CostEngineMapper(EngineMapper):
     scalar rates would offload work it does faster in place.
     """
 
-    def __init__(self, engineDict: Dict[str, DeploymentEngine],
+    def __init__(self, engine_dict: Dict[str, DeploymentEngine],
                  pin: Optional[str] = None, host: str = "cva6") -> None:
-        super().__init__(engineDict)
+        super().__init__(engine_dict)
         self.pin = pin
         self.host = host
         self.decisions = []  #: (node name, op, engine, cost) for the report
@@ -358,7 +358,7 @@ class CostEngineMapper(EngineMapper):
         if isinstance(engine, ClusterEngine):
             if not engine.enabled:
                 return "cluster_disabled"
-            if node.op not in engine.Mapping:
+            if node.op not in engine.mapping:
                 return "operator_not_in_cluster_mapping"
             if not _all_fp32(node):
                 return "node_not_fp32"
@@ -367,7 +367,7 @@ class CostEngineMapper(EngineMapper):
                 return "working_set_bytes_unavailable"
             if staged_bytes > engine.tcdm_budget:
                 return "working_set_exceeds_tcdm_budget"
-        if node.op not in engine.Mapping:
+        if node.op not in engine.mapping:
             return "operator_not_in_engine_mapping"
         return "compatibility_reason_unknown"
 
@@ -384,7 +384,7 @@ class CostEngineMapper(EngineMapper):
         """Record descriptive state after a selection decision has been made."""
         cost_details = cost_details or {}
         entries = []
-        for engine in self.engineDict.values():
+        for engine in self.engine_dict.values():
             compatible = engine in candidates
             retained = compatible and (
                 not pin_selected or engine.name == self.pin
@@ -473,9 +473,9 @@ class CostEngineMapper(EngineMapper):
         breakdown = self.cost_breakdown(engine, node)
         return breakdown["total_estimated_cycles"] if breakdown["evaluated"] else None
 
-    def mapNodeToEngine(self, node: gs.Node, graph: gs.Graph) -> Optional[DeploymentEngine]:
+    def map_node_to_engine(self, node: gs.Node, graph: gs.Graph) -> Optional[DeploymentEngine]:
         _ = graph
-        candidates = [e for e in self.engineDict.values() if e.canExecute(node)]
+        candidates = [e for e in self.engine_dict.values() if e.can_execute(node)]
         if not candidates:
             self._record_explanation(
                 node, candidates, None, None, pin_selected=False,
@@ -483,7 +483,7 @@ class CostEngineMapper(EngineMapper):
             return None
 
         if self.pin is not None:
-            pinned = self.engineDict.get(self.pin)
+            pinned = self.engine_dict.get(self.pin)
             if pinned is not None and pinned in candidates:
                 self.decisions.append((node.name, node.op, pinned.name, None))
                 self._record_explanation(
@@ -521,14 +521,16 @@ class CostEngineMapper(EngineMapper):
         )
         return best
 
+    mapNodeToEngine = map_node_to_engine
+
 
 def make_mapper(pin: Optional[str] = None, host: str = "cva6"):
     """A CostEngineMapper factory the deployer can instantiate."""
 
     class _Mapper(CostEngineMapper):
 
-        def __init__(self, engineDict):
-            super().__init__(engineDict, pin = pin, host = host)
+        def __init__(self, engine_dict):
+            super().__init__(engine_dict, pin = pin, host = host)
             _Mapper.last_instance = self
 
     _Mapper.last_instance = None

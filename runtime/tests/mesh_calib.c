@@ -230,7 +230,7 @@ static void cal_host(void) {
        t1 - t0, t1 - t0, 1);
 
   t0 = now();
-  Gemm_fp32_fp32_fp32_fp32(A, B, Cm, Y_ref, M, N, O, 0, 0);
+  Gemm_fp32_fp32_fp32_fp32(A, B, Cm, Y_ref, M, N, O, 1.0f, 1.0f, 0, 0);
   t1 = now();
   emit(host, "Gemm", M * N * O, 4u * (M * N + N * O + 2 * M * O), 0,
        t1 - t0, t1 - t0, 1);
@@ -286,7 +286,7 @@ int main(void) {
       }
       cal_matmul(e, MS, MS, MS, "MatMul_tiny");
       cal_matmul(e, M, N, O, "MatMul");
-      Gemm_fp32_fp32_fp32_fp32(A, B, Cm, Y_ref, M, N, O, 0, 0);
+      Gemm_fp32_fp32_fp32_fp32(A, B, Cm, Y_ref, M, N, O, 1.0f, 1.0f, 0, 0);
       cal_gemm(e);
       cal_conv(e);
     }

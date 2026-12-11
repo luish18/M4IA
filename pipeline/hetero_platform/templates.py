@@ -19,9 +19,9 @@ def matmul(engine: str) -> NodeTemplate:
     return NodeTemplate(f"""
 // MatMul on {engine} (Name: ${{nodeName}}, Op: ${{nodeOp}})
 BEGIN_SINGLE_CORE
-    ${{A_type.typeName}} ref_${{data_out}}_${{A}} = ${{A}};
-    ${{B_type.typeName}} ref_${{data_out}}_${{B}} = ${{B}};
-    ${{data_out_type.typeName}} ref_${{data_out}}_${{data_out}} = ${{data_out}};
+    ${{A_type.type_name}} ref_${{data_out}}_${{A}} = ${{A}};
+    ${{B_type.type_name}} ref_${{data_out}}_${{B}} = ${{B}};
+    ${{data_out_type.type_name}} ref_${{data_out}}_${{data_out}} = ${{data_out}};
 
     for(uint32_t i=0; i<${{batch}}; i++){{
         hes_offload_matmul({engine},
@@ -42,10 +42,10 @@ def gemm(engine: str) -> NodeTemplate:
     return NodeTemplate(f"""
 // GEMM on {engine} (Name: ${{nodeName}}, Op: ${{nodeOp}})
 BEGIN_SINGLE_CORE
-    ${{A_type.typeName}} ref_${{data_out}}_${{A}} = ${{A}};
-    ${{B_type.typeName}} ref_${{data_out}}_${{B}} = ${{B}};
-    ${{C_type.typeName}} ref_${{data_out}}_${{C}} = ${{C}};
-    ${{data_out_type.typeName}} ref_${{data_out}}_${{data_out}} = ${{data_out}};
+    ${{A_type.type_name}} ref_${{data_out}}_${{A}} = ${{A}};
+    ${{B_type.type_name}} ref_${{data_out}}_${{B}} = ${{B}};
+    ${{C_type.type_name}} ref_${{data_out}}_${{C}} = ${{C}};
+    ${{data_out_type.type_name}} ref_${{data_out}}_${{data_out}} = ${{data_out}};
 
     for(uint32_t i=0; i<${{batch}}; i++){{
         hes_offload_gemm({engine},
@@ -80,8 +80,8 @@ batchOffsetOut = ch_im_out * dim_im_out_x * dim_im_out_y
 
 // 2D FP Conv on {engine} (Name: ${{nodeName}}, Op: ${{nodeOp}})
 BEGIN_SINGLE_CORE
-    ${{data_in_type.typeName}} ref_${{data_out}}_${{data_in}} = ${{data_in}};
-    ${{data_out_type.typeName}} ref_${{data_out}}_${{data_out}} = ${{data_out}};
+    ${{data_in_type.type_name}} ref_${{data_out}}_${{data_in}} = ${{data_in}};
+    ${{data_out_type.type_name}} ref_${{data_out}}_${{data_out}} = ${{data_out}};
 
     for (uint32_t n=0; n<${{batch}}; ++n) {{
         hes_offload_conv2d({engine},

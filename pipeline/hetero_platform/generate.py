@@ -35,14 +35,16 @@ DEEPLOY_TEST = ROOT / "deps" / "deeploy" / "DeeployTest"
 sys.path.insert(0, str(DEEPLOY_TEST))
 sys.path.insert(0, str(ROOT / "pipeline"))
 
-from testUtils.codeGenerate import generateTestNetwork  # noqa: E402
-from testUtils.typeMapping import inferTypeAndOffset  # noqa: E402
+from testUtils.codeGenerate import generate_test_network  # noqa: E402
+from testUtils.typeMapping import infer_type_and_offset  # noqa: E402
 
-from Deeploy.DeeployTypes import _NoVerbosity  # noqa: E402
+from Deeploy.DeeployTypes import _no_verbosity  # noqa: E402
 from Deeploy.EngineExtension.NetworkDeployers.EngineColoringDeployer import \
     EngineColoringDeployerWrapper  # noqa: E402
 from Deeploy.Targets.Generic.Deployer import GenericDeployer  # noqa: E402
-from Deeploy.Targets.Generic.Platform import GenericOptimizer  # noqa: E402
+from Deeploy.Targets.Generic.Platform import generic_optimizer  # noqa: E402
+from Deeploy.AbstractDataTypes import pointer_class
+from Deeploy.CommonExtensions.DataTypes import float32_t
 
 from hetero_platform import progress  # noqa: E402
 from hetero_platform.mapper import make_mapper  # noqa: E402
@@ -58,8 +60,8 @@ def is_fp32_network(input_types) -> bool:
     integer network, and the clusters have no integer kernels for it.
     """
     for ptr in input_types.values():
-        referenced = getattr(ptr, "referencedType", None)
-        if getattr(referenced, "typeName", None) != "float32_t":
+        referenced = getattr(ptr, "referenced_type", None)
+        if getattr(referenced, "type_name", None) != "float32_t":
             return False
     return bool(input_types)
 
@@ -76,18 +78,28 @@ def build_deployer(graph, input_types, input_offsets, state_dir, pin=None, host=
     deployer = GenericDeployer(graph,
                                platform,
                                input_types,
-                               GenericOptimizer,
+                               generic_optimizer,
                                lambda g: list(g.nodes),
                                name = "DeeployNetwork",
                                default_channels_first = True,
-                               deeployStateDir = state_dir,
-                               inputOffsets = input_offsets)
+                               deeploy_state_dir = state_dir,
+                               input_offsets = input_offsets)
     # The pinned Deeploy wrapper does not expose the mapper it instantiates.
     # Retain the factory class so its narrow last_instance seam can recover the
     # descriptive explanations after colouring without inspecting optimizer
     # internals.
     mapper_factory = make_mapper(pin, host)
     return EngineColoringDeployerWrapper(deployer, mapper_factory), mapper_factory
+
+
+def has_float_weights(model: onnx.ModelProto) -> bool:
+    for init in model.graph.initializer:
+        if init.data_type == onnx.TensorProto.FLOAT:
+            arr = onnx.numpy_helper.to_array(init)
+            if arr.size and not np.all(arr == np.round(arr)):
+                return True
+
+    return False
 
 
 def main():
@@ -119,15 +131,24 @@ def main():
     test_inputs = [inputs[k].reshape(-1).astype(np.float64) for k in inputs.files]
     test_outputs = [outputs[k].reshape(-1).astype(np.float64) for k in outputs.files]
 
+    model = onnx.load_model(str(test_dir / "network.onnx"))
+    graph = gs.import_onnx(model)
+    float_net = has_float_weights(model)
+
+
     # signProp is off: the fp32 path this board targets has no offsets to
     # propagate, and Deeploy's Generic platform is not a signProp platform.
     input_types, input_offsets = {}, {}
-    for i, values in enumerate(test_inputs):
+    for i, (key, values) in enumerate(zip(inputs.files, test_inputs)):
         if np.prod(values.shape) == 0:
             continue
-        _type, offset = inferTypeAndOffset(values, False)
-        input_types[f"input_{i}"] = _type
-        input_offsets[f"input_{i}"] = offset
+        if float_net and np.issubdtype(inputs[key].dtype, np.floating):
+            input_types[f"input_{i}"] = pointer_class(float32_t)
+            input_offsets[f"input_{i}"] = 0
+        else:
+            _type, offset = infer_type_and_offset(values, False)
+            input_types[f"input_{i}"] = _type
+            input_offsets[f"input_{i}"] = offset
 
     deployer, mapper_factory = build_deployer(
         graph,
@@ -147,7 +168,7 @@ def main():
     decided = {}
 
     def engine_of_node(name):
-        layer = deployer.layerBinding.get(name) if deployer.layerBinding else None
+        layer = deployer.layer_binding.get(name) if deployer.layer_binding else None
         if layer is None:
             return "HES_ENGINE_CVA6", "?"
         engine = layer.node.attrs.get("engine", "cva6")
@@ -161,12 +182,12 @@ def main():
 
     progress.reset()
     progress_pass = progress.HeteroProgressPass(engine_of_node)
-    for engine in deployer.Platform.engines:
-        progress.instrument(engine.Mapping, progress_pass)
+    for engine in deployer.platform.engines:
+        progress.instrument(engine.mapping, progress_pass)
 
-    deployer.prepare(_NoVerbosity)
+    deployer.prepare(_no_verbosity)
 
-    generateTestNetwork(deployer, test_inputs, test_outputs, str(dump_dir), _NoVerbosity)
+    generate_test_network(deployer, test_inputs, test_outputs, str(dump_dir), _no_verbosity)
 
     # Report placement and descriptive decision/generated-dispatch evidence
     # next to the generated code. This does not claim runtime completion or an

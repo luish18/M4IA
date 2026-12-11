@@ -180,13 +180,42 @@ def resolve_test_dir(op: str) -> Path:
              f"(tried absolute path and relative to {DEEPLOY_TEST})")
 
 
-def generate_c(test_dir: Path, gen_dir: Path) -> None:
+def generate_c(test_dir: Path, gen_dir: Path, input_types: list[str] | None = None,
+               input_offsets: list[str] | None = None) -> None:
     gen_dir.mkdir(parents=True, exist_ok=True)
-    r = sh([str(PYTHON), "generateNetwork.py", "-t", str(test_dir),
-            "-p", "Generic", "-d", str(gen_dir)], cwd=DEEPLOY_TEST,
-           produces=[gen_dir])
+    cmd = [str(PYTHON), "generateNetwork.py", "-t", str(test_dir),
+           "-p", "Generic", "-d", str(gen_dir)]
+    if input_types:
+        cmd += ["--input-type-map", *input_types]
+    if input_offsets:
+        cmd += ["--input-offset-map", *input_offsets]
+    r = sh(cmd, cwd=DEEPLOY_TEST, produces=[gen_dir])
     if r.returncode != 0:
         sys.exit(f"Deeploy codegen failed:\n{r.stdout}\n{r.stderr}")
+
+
+def detect_input_types(test_dir: Path) -> tuple[list[str], list[str]]:
+    """Detect the dtype of the network's inputs and return
+    (input_type_map, input_offset_map) suitable for generateNetwork.py.
+
+    Returns ([], []) for int8 networks (the M4IA default) so their codegen is
+    unchanged. For float32 networks (e.g. YuNet), returns
+    (['input_0=float32_t'], ['input_0=0']).
+    """
+    import numpy as np
+
+    inputs_npz = test_dir / "inputs.npz"
+    if not inputs_npz.is_file():
+        return [], []
+    data = np.load(inputs_npz)
+    # The ONNX graph's input order matches the .npz key order in make_op.py's
+    # output; we only care about the first (and for single-input nets, only)
+    # input. All entries must agree.
+    dtypes = {arr.dtype for arr in data.values()}
+    if dtypes == {np.float32} or (len(dtypes) == 1 and np.issubdtype(next(iter(dtypes)), np.floating)):
+        names = list(data.files)
+        return [f"{k}=float32_t" for k in names], [f"{k}=0" for k in names]
+    return [], []
 
 
 # What ld prints when the data does not fit the scratchpad. The snitch and
@@ -449,7 +478,8 @@ def main():
     gen_dir = work / "gen"
 
     print(f"[1/3] Deeploy: {test_dir.name}/network.onnx -> C  ({gen_dir.relative_to(ROOT)})")
-    generate_c(test_dir, gen_dir)
+    input_types, input_offsets = detect_input_types(test_dir)
+    generate_c(test_dir, gen_dir, input_types, input_offsets)
 
     results = []
     cores = [c.strip() for c in args.cores.split(",")]

@@ -18,7 +18,7 @@ enum {
   HES_MM_NARGS
 };
 
-/* Gemm_fp32_fp32_fp32_fp32(A, B, C, Y, M, N, O, transA, transB)
+/* Gemm_fp32_fp32_fp32_fp32(A, B, C, Y, M, N, O, alpha, beta, transA, transB)
  *   Y[M][O] = A[M][N] * B[N][O] + C[M][O] */
 enum {
   HES_GEMM_A = 0, HES_GEMM_B, HES_GEMM_C, HES_GEMM_Y, HES_GEMM_M, HES_GEMM_N,
